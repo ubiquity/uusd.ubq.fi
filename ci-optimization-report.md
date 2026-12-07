@@ -40,6 +40,8 @@ Push deployment skips edits confined to the enumerated documentation files. The 
 
 Push deployments serialize per ref and previews serialize per upstream SHA with `cancel-in-progress: false`. The caller groups use different names from the shared workflow's inner groups so equivalent invocations queue before entering the shared job. The external deploy job still owns its timeout, checkout, and dependency setup. It provides no caller input for these settings and its 360-minute timeout supports its external rate-limit retry loop. Claude stays mention-triggered and has a 30-minute timeout.
 
+Both lightweight gate jobs use GitHub's container-based `ubuntu-slim` runner. Its published image includes Git, Bash, GitHub CLI, and jq. The build continues on a standard Ubuntu runner with the tools required by the artifact pipeline. [Ubuntu Slim image](https://github.com/actions/runner-images/blob/main/images/ubuntu-slim/ubuntu-slim-Readme.md)
+
 ## Gate examples
 
 The PR column applies to each example as a pull request. The push column applies to the same paths on a branch push. An upstream PR failure or cancellation also skips the preview input job and its deployment.
