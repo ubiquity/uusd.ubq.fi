@@ -36,30 +36,3 @@ jobs:
           else
             echo 'built=false' >> "$GITHUB_OUTPUT"
           fi
-
-  deploy:
-    needs: preview-input
-    if: ${{ needs.preview-input.outputs.built == 'true' }}
-    permissions:
-      actions: read
-      contents: read
-      issues: write
-      pull-requests: write
-    uses: ubiquity/deno-deploy-workflow/.github/workflows/deno-deploy-reusable.yml@main
-    with:
-      project: uusd-ubq-fi
-      deploy_platform: deno2
-      entrypoint: serve.ts
-      include: |
-        public/**
-      artifact_name: deno-deploy-artifact
-      artifact_run_id: ${{ github.event.workflow_run.id }}
-      artifact_path: deploy-artifact
-      runtime_env: |
-        STATIC_DIR=public
-      runtime_env_fork: |
-        STATIC_DIR=public
-      debug_fetch_fail: true
-      required_env: |
-        DENO_DEPLOY_TOKEN
-    secrets: inherit

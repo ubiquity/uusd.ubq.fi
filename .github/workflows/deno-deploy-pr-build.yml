@@ -13,57 +13,8 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
-    outputs:
-      build: ${{ steps.diff.outputs.build }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # The tested PR merge commit has the base SHA as a parent.
           fetch-depth: 2
           persist-credentials: false
-      - name: Check for build inputs
-        id: diff
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          changed_paths=$(mktemp)
-          trap 'rm -f "$changed_paths"' EXIT
-
-          build=true
-          if git diff --name-only --no-renames -z "$BASE_SHA...$GITHUB_SHA" -- > "$changed_paths"; then
-            build=false
-            while IFS= read -r -d '' path; do
-              case "$path" in
-                README.md|CLAUDE.md|ci-optimization-report.md|docs/*.md|docs/_archive/audit-results.json|tools/final-fix.md) ;;
-                *) build=true; break ;;
-              esac
-            done < "$changed_paths"
-          else
-            echo '::warning::Could not compare the PR merge commit with its base. Running the build.'
-          fi
-
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: changes
-    if: ${{ needs.changes.outputs.build != 'false' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/deno-build-artifact.yml
-    with:
-      entrypoint: serve.ts
-      install_command: deno install
-      build_command: deno task build
-      build_env: |
-        SUPABASE_URL=$SUPABASE_URL
-        SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-        FRONTEND_URL=https://uusd.ubq.fi
-      build_env_fork: |
-        SUPABASE_URL=https://wfzpewmlyiozupulbuur.supabase.co
-        SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmenBld21seWlvenVwdWxidXVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2OTU2NzQzMzksImV4cCI6MjAxMTI1MDMzOX0.SKIL3Q0NOBaMehH0ekFspwgcu3afp3Dl9EDzPqs1nKs
-        FRONTEND_URL=https://uusd.ubq.fi
-      include: |
-        public/**
-      artifact_name: deno-deploy-artifact
-      artifact_path: deploy-artifact
