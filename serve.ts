@@ -1,49 +1,25 @@
-import { createServer, IncomingMessage, ServerResponse } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { serveDir, serveFile } from "jsr:@std/http/file-server";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+// Default to built assets in public/ so deploys still work if STATIC_DIR is unset.
+const root = Deno.env.get("STATIC_DIR") ?? "public";
 
-const mimeTypes: { [key: string]: string } = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-};
+Deno.serve(async (req) => {
+  const isHead = req.method === "HEAD";
+  const request = isHead ? new Request(req.url, { method: "GET", headers: req.headers }) : req;
+  const url = new URL(req.url);
+  const path = url.pathname;
 
-const server = createServer((req: IncomingMessage, res: ServerResponse) => {
-  let filePath: string;
+  // Try to serve the file directly (HEAD is coerced to GET to avoid 405s on probes)
+  let response = await serveDir(request, { fsRoot: root, quiet: true });
 
-  const url = req.url || '/';
-
-  // Route handling for the refactored structure
-  if (url === '/') {
-    // Serve public/index.html for root requests
-    filePath = join(__dirname, 'public', 'index.html');
-  } else if (url.startsWith('/src/')) {
-    // Serve files from src/ directory
-    filePath = join(__dirname, url);
-  } else if (url.startsWith('/public/')) {
-    // Serve files from public/ directory
-    filePath = join(__dirname, url);
-  } else {
-    // Serve files from root directory (like app.js)
-    filePath = join(__dirname, url);
+  // If it's a 404 and not a file request, serve index.html for SPA routing
+  if (response.status === 404 && !path.includes(".")) {
+    response = await serveFile(request, `${root}/index.html`);
   }
 
-  try {
-    const content = readFileSync(filePath);
-    const ext = filePath.substring(filePath.lastIndexOf('.'));
-    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'text/plain' });
-    res.end(content);
-  } catch (err) {
-    res.writeHead(404);
-    res.end('Not found');
+  if (isHead) {
+    return new Response(null, { status: response.status, headers: response.headers });
   }
-});
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+  return response;
 });

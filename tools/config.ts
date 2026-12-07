@@ -1,8 +1,28 @@
 import { createPublicClient, http, type Address } from 'viem';
 import { mainnet } from 'viem/chains';
 
+// Environment-aware RPC URL configuration
+export const getRpcUrl = (): string => {
+  // Default to cloud-hosted endpoint for local development convenience
+  const defaultRpcUrl = 'https://rpc.ubq.fi/1';
+
+  // In browser environment
+  if (typeof window !== 'undefined' && window.location) {
+    // Only use relative endpoint when on ubq.fi domain (prevents CORS prefetch lag)
+    if (window.location.hostname.includes('ubq.fi') &&
+        !window.location.hostname.includes('localhost')) {
+      return '/rpc/1';
+    }
+    // For all other browser cases (localhost, dev servers, etc.), use cloud endpoint
+    return defaultRpcUrl;
+  }
+
+  // Fallback to cloud endpoint for CLI and any other non-browser cases
+  return defaultRpcUrl;
+};
+
 // Network and contract configuration
-export const RPC_URL = 'https://rpc.ubq.fi/1';
+export const RPC_URL = getRpcUrl();
 export const CONTRACT_ADDRESSES = {
     DIAMOND: '0xED3084c98148e2528DaDCB53C56352e549C488fA' as Address,
 };
