@@ -6,7 +6,7 @@ Baseline is `eb0386e` on `main`. Read this checklist and `git log` first if the 
 
 - [x] Read repository guidance, all four workflows, and the called reusable workflows. The checkout has no `AGENTS.md`, dedicated CI guide, or local composite action. The README documents the Deno 2 build commands.
 - [x] Inventory triggers, checks, and public runner durations.
-- [ ] Implement pull-request change detection and preserve the build check.
+- [x] Implement pull-request change detection and preserve the build check.
 - [ ] Gate the downstream preview and optimize deploy scheduling.
 - [ ] Validate workflow syntax, path decisions, and the Deno pipeline.
 - [ ] Document savings, limits, and owner actions.
@@ -23,3 +23,11 @@ Public evidence comes from the latest 30 Actions runs and their jobs, queried wi
 | `deno-deploy.yml` | All pushes and manual dispatches | `deploy / Deno Deploy`, `ubuntu-22.04` in the called workflow | Installs and builds the app, publishes through Deno Deploy, and runs URL and asset verification when deploy preflight passes. | Seven recent push jobs failed after 12–15 seconds. The full cost depends on deploy and verification time. |
 
 [Example PR build](https://github.com/ubiquity/uusd.ubq.fi/actions/runs/43382252676) · [Example PR preview](https://github.com/ubiquity/uusd.ubq.fi/actions/runs/43382289961) · [Example push deploy](https://github.com/ubiquity/uusd.ubq.fi/actions/runs/43982519421)
+
+## Pull-request build
+
+The PR workflow has a `changes` check on every existing PR event, including drafts and forks. It compares the tested PR merge commit with its merge base against the event's base SHA. Two commits of checkout depth cover the merge commit and its direct parents. An unavailable comparison triggers the full build. The diff records deletions, treats renames as deletion plus addition, and separates paths with NUL bytes.
+
+Only the known documentation paths and Markdown under `docs/` can skip the build. The frontend, `public/`, server entry points, submodules, tooling, lockfiles, configuration, workflows, and unfamiliar paths all trigger a full build. The current CI has no test suite or lint command to split by affected files.
+
+The build still reports as `build / Build deploy artifact`. A local reusable job keeps the install, bundle, placeholder guard, and artifact upload on one runner. It runs with read-only repository permissions, a five-minute timeout, a shallow checkout without persisted credentials, and Deno dependency caching keyed to the lockfiles and build/dependency manifests. Install and build run on both cache hits and misses. Superseded PR builds are cancelled per PR number.

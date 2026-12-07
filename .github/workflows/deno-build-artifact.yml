@@ -1,0 +1,135 @@
+name: Build Deno preview artifact
+
+on:
+  workflow_call:
+    inputs:
+      entrypoint:
+        required: true
+        type: string
+      install_command:
+        required: true
+        type: string
+      build_command:
+        required: true
+        type: string
+      build_env:
+        required: true
+        type: string
+      build_env_fork:
+        required: true
+        type: string
+      include:
+        required: true
+        type: string
+      artifact_name:
+        required: true
+        type: string
+      artifact_path:
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build deploy artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || '' }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || '' }}
+      BUILD_ENV: ${{ github.event.pull_request.head.repo.full_name != '' && github.event.pull_request.head.repo.full_name != github.repository && inputs.build_env_fork || inputs.build_env }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+          cache: true
+          cache-hash: ${{ hashFiles('deno.lock', 'deno.jsonc', 'package.json', 'bun.lock') }}
+
+      - name: Select build env
+        shell: bash
+        run: printf '%s\n' "$BUILD_ENV" | envsubst >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        env:
+          INSTALL_COMMAND: ${{ inputs.install_command }}
+        run: bash -c "$INSTALL_COMMAND"
+
+      - name: Build
+        env:
+          BUILD_COMMAND: ${{ inputs.build_command }}
+        run: bash -c "$BUILD_COMMAND"
+
+      - name: "Guard: unresolved env placeholders"
+        shell: bash
+        run: |
+          mapfile -t keys < <(awk '/^[A-Za-z_][A-Za-z0-9_]*(=|$)/ { sub(/=.*/, ""); print }' <<< "$BUILD_ENV" | sort -u)
+          patterns=()
+          for key in "${keys[@]}"; do
+            patterns+=(-e "\$$key" -e "\${$key}")
+          done
+
+          directories=()
+          for directory in static dist out public frontend/dist build; do
+            if [[ -d "$directory" ]]; then
+              directories+=("$directory")
+            fi
+          done
+          if (( ${#patterns[@]} == 0 || ${#directories[@]} == 0 )); then
+            exit 0
+          fi
+
+          status=0
+          rg --no-config --fixed-strings --quiet "${patterns[@]}" "${directories[@]}" || status=$?
+          case "$status" in
+            0) echo '::error::Detected unresolved env placeholders in built assets. Populate missing values and rerun.'; exit 1 ;;
+            1) exit 0 ;;
+            *) exit "$status" ;;
+          esac
+
+      - name: Assemble deploy artifact
+        shell: bash
+        env:
+          ARTIFACT_PATH: ${{ inputs.artifact_path }}
+          ENTRYPOINT: ${{ inputs.entrypoint }}
+          INCLUDE: ${{ inputs.include }}
+        run: |
+          rm -rf -- "$ARTIFACT_PATH"
+          mkdir -p -- "$ARTIFACT_PATH"
+          rsync -a --delete --prune-empty-dirs \
+            --exclude=.git --exclude=.github --exclude=node_modules --exclude=dist \
+            --exclude=build --exclude=coverage --exclude=.turbo --exclude=.next \
+            --exclude=.vercel --exclude="$ARTIFACT_PATH" ./ "$ARTIFACT_PATH/"
+
+          for path in "$ENTRYPOINT" deno.json; do
+            [[ -f "$path" ]] || continue
+            mkdir -p -- "$ARTIFACT_PATH/$(dirname "$path")"
+            cp -a -- "$path" "$ARTIFACT_PATH/$path"
+          done
+
+          shopt -s globstar nullglob
+          IFS=''
+          while IFS= read -r pattern; do
+            pattern=$(echo "$pattern" | tr -d '\r' | xargs)
+            [[ -n "$pattern" ]] || continue
+            # Expand the include glob without splitting paths on spaces.
+            # shellcheck disable=SC2086
+            for source in ./$pattern; do
+              [[ -e "$source" ]] || continue
+              relative=${source#./}
+              mkdir -p -- "$ARTIFACT_PATH/$(dirname "$relative")"
+              cp -a -- "$source" "$ARTIFACT_PATH/$relative"
+            done
+          done <<< "$INCLUDE"
+
+      - name: Upload deploy artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.artifact_path }}
+          if-no-files-found: error
