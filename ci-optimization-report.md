@@ -7,7 +7,7 @@ Baseline is `eb0386e` on `main`. Read this checklist and `git log` first if the 
 - [x] Read repository guidance, all four workflows, and the called reusable workflows. The checkout has no `AGENTS.md`, dedicated CI guide, or local composite action. The README documents the Deno 2 build commands.
 - [x] Inventory triggers, checks, and public runner durations.
 - [x] Implement pull-request change detection and preserve the build check.
-- [ ] Gate the downstream preview and optimize deploy scheduling.
+- [x] Gate the downstream preview and optimize deploy scheduling.
 - [ ] Validate workflow syntax, path decisions, and the Deno pipeline.
 - [ ] Document savings, limits, and owner actions.
 
@@ -31,3 +31,11 @@ The PR workflow has a `changes` check on every existing PR event, including draf
 Only the known documentation paths and Markdown under `docs/` can skip the build. The frontend, `public/`, server entry points, submodules, tooling, lockfiles, configuration, workflows, and unfamiliar paths all trigger a full build. The current CI has no test suite or lint command to split by affected files.
 
 The build still reports as `build / Build deploy artifact`. A local reusable job keeps the install, bundle, placeholder guard, and artifact upload on one runner. It runs with read-only repository permissions, a five-minute timeout, a shallow checkout without persisted credentials, and Deno dependency caching keyed to the lockfiles and build/dependency manifests. Install and build run on both cache hits and misses. Superseded PR builds are cancelled per PR number.
+
+## Deployment and comment automation
+
+The preview workflow still consumes the exact upstream run's artifact under `workflow_run`. A small read-only job checks whether `build / Build deploy artifact` succeeded on that run attempt. A successful docs-only `changes` job therefore skips the deployment. A completed build still takes the original deploy path, including its artifact download and verification checks. The extra API job is needed because a `workflow_run` event exposes the overall conclusion and cannot distinguish these two successful runs in a job condition alone.
+
+Push deployment skips edits confined to the enumerated documentation files. The finite list keeps the number of ignored paths well below GitHub's 300-file comparison limit. New paths, workflow edits, and dependency or toolchain changes still trigger it. Manual runs and tag pushes work as before. Feature pushes still deploy the pushed tree, including on branches without a PR, and PR previews use the tested merge tree. These are separate deployment paths, so dropping feature pushes wholesale would remove branch previews.
+
+Push deployments serialize per ref and previews serialize per upstream SHA with `cancel-in-progress: false`. The caller groups use different names from the shared workflow's inner groups so equivalent invocations queue before entering the shared job. The external deploy job still owns its timeout, checkout, and dependency setup. It provides no caller input for these settings and its 360-minute timeout supports its external rate-limit retry loop. Claude stays mention-triggered and has a 30-minute timeout.

@@ -2,7 +2,30 @@ name: Deno Deploy
 
 on:
   push:
+    # Enumerate known docs so GitHub's 300-file comparison limit cannot hide a build input.
+    paths-ignore:
+      - README.md
+      - CLAUDE.md
+      - ci-optimization-report.md
+      - docs/_archive/PR_REVIEWS_SUMMARY.md
+      - docs/_archive/audit-analysis-report.md
+      - docs/_archive/audit-results.json
+      - docs/_archive/bug-specification-uusd-selling-flow.md
+      - docs/_archive/fix-backing-plan.md
+      - docs/_archive/network-optimization.md
+      - docs/_archive/remaining-pr-issues.md
+      - docs/core/active-context.md
+      - docs/core/product-context.md
+      - docs/core/progress.md
+      - docs/core/project-brief.md
+      - docs/core/system-patterns.md
+      - docs/core/tech-context.md
+      - tools/final-fix.md
   workflow_dispatch:
+
+concurrency:
+  group: deno-push-deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   deploy:

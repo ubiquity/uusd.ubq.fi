@@ -5,9 +5,41 @@ on:
     workflows: ["Deno Deploy 2 (PR build)"]
     types: [completed]
 
+concurrency:
+  group: deno-pr-preview-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  preview-input:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+    steps:
+      - name: Check the build result for this run attempt
+        id: build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # A changes-only run also concludes success, but produces no deploy artifact.
+          build_id=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "build / Build deploy artifact" and .conclusion == "success") | .id')
+          if [[ -n "$build_id" ]]; then
+            echo 'built=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'built=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: preview-input
+    if: ${{ needs.preview-input.outputs.built == 'true' }}
     permissions:
       actions: read
       contents: read
