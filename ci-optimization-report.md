@@ -8,7 +8,7 @@ Baseline is `eb0386e` on `main`. Read this checklist and `git log` first if the 
 - [x] Inventory triggers, checks, and public runner durations.
 - [x] Implement pull-request change detection and preserve the build check.
 - [x] Gate the downstream preview and optimize deploy scheduling.
-- [ ] Validate workflow syntax, path decisions, and the Deno pipeline.
+- [x] Validate workflow syntax, path decisions, and the Deno pipeline.
 - [ ] Document savings, limits, and owner actions.
 
 ## Baseline inventory
@@ -39,3 +39,21 @@ The preview workflow still consumes the exact upstream run's artifact under `wor
 Push deployment skips edits confined to the enumerated documentation files. The finite list keeps the number of ignored paths well below GitHub's 300-file comparison limit. New paths, workflow edits, and dependency or toolchain changes still trigger it. Manual runs and tag pushes work as before. Feature pushes still deploy the pushed tree, including on branches without a PR, and PR previews use the tested merge tree. These are separate deployment paths, so dropping feature pushes wholesale would remove branch previews.
 
 Push deployments serialize per ref and previews serialize per upstream SHA with `cancel-in-progress: false`. The caller groups use different names from the shared workflow's inner groups so equivalent invocations queue before entering the shared job. The external deploy job still owns its timeout, checkout, and dependency setup. It provides no caller input for these settings and its 360-minute timeout supports its external rate-limit retry loop. Claude stays mention-triggered and has a 30-minute timeout.
+
+## Gate examples
+
+The PR column applies to each example as a pull request. The push column applies to the same paths on a branch push. An upstream PR failure or cancellation also skips the preview input job and its deployment.
+
+| Changed files | PR build workflow | PR preview workflow | Push deploy workflow |
+| --- | --- | --- | --- |
+| `README.md` and `docs/core/progress.md` | `changes` runs and `build / Build deploy artifact` skips. | `preview-input` runs and `deploy / Deno Deploy` skips. | The workflow is filtered out. |
+| `src/app.ts` | `changes` runs and `build / Build deploy artifact` runs the full build. | `preview-input` and `deploy / Deno Deploy` run after a successful build. | `deploy / Deno Deploy` runs. |
+| `.github/workflows/deno-deploy-pr-build.yml` | `changes` runs and `build / Build deploy artifact` runs the full build. | `preview-input` and `deploy / Deno Deploy` run after a successful build. | `deploy / Deno Deploy` runs. |
+
+## Validation
+
+- `actionlint .github/workflows/*.yml` exited 0 with no diagnostics using v1.7.12 from the official release. PyYAML parsed all five workflow files independently. `git diff --check` passed.
+- Ran the workflow's change-detection script against depth-two checkouts of synthetic PR merge commits. Docs-only and empty diffs skipped. Source, workflow, lockfile, deleted source, a source-to-docs rename, and a filename containing a newline triggered the build. An unavailable base emitted a warning and triggered the build.
+- Ran the preview preflight script with mocked GitHub API responses for a docs-only result, a successful build, a skipped reusable job, and an API failure. The deploy gate opened only for the successful build. The public run-attempt jobs endpoint also returned the expected build check name for a historical successful build.
+- On Deno 2.9.8, `deno install` and `deno task build` both exited 0 in a temporary source checkout. The placeholder guard accepted the bundle and rejected both `$VAR` and `${VAR}` placeholders. `diff -qr` found byte-for-byte equivalent files in the local artifact and the artifact produced by the original packaging step.
+- GitHub-hosted job scheduling, cache timing, and live deployments were outside local validation. The production and preview deployment commands, projects, artifact inputs, and verification settings still use the existing shared workflow.
