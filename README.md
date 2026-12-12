@@ -72,29 +72,51 @@ deno task serve:dev
 bun run diamond
 ```
 
-## Savings Account Preview
+## Savings Account
 
-The **Savings Account** view previews a proposed single-asset LUSD deposit into a
-Uniswap v4 UUSD/LUSD strategy targeting 0.9999–1.0001 LUSD per UUSD. It is separate
-from the existing buy/sell flow and does not submit transactions or request token
-approvals. Deposits remain disabled: this repository has no deployed v4 pool or
-integrated savings strategy to accept funds. Production deposits require that
-integration, including swap/liquidity execution, slippage protection, position
-management and withdrawals.
+The **Savings Account** view accepts a single LUSD amount on Ethereum mainnet.
+It swaps half through the existing Curve UUSD/LUSD pool, then creates a
+wallet-owned Uniswap v4 position with a 0.01% fee and tick spacing 1. Ticks −1
+and 1 approximate the target 0.9999–1.0001 LUSD per UUSD range (both tokens have
+18 decimals). If the pool is not initialized, initialization at the peg and
+minting occur in one PositionManager multicall. An existing out-of-range pool
+is rejected before swapping. Unused tokens remain in the wallet.
 
-APR is deliberately shown as unavailable. Concentrated liquidity alone does not
-multiply pool fee revenue; a live estimate must use actual volume, fees, active
-liquidity and time in range, accounting for costs. Returns are not guaranteed,
+The integration uses the mainnet PositionManager, StateView and canonical
+Permit2 addresses in `src/contracts/savings.ts`; it does not require a custom
+custodial vault. Each deposit mints a separate position NFT to the connected
+account. **Withdraw liquidity + fees** verifies ownership and the strategy,
+then burns the selected position and returns both LUSD and UUSD, including
+accrued fees, to that account. It does not automatically convert withdrawals
+back to LUSD. The latest position ID is saved per account on this browser;
+retain earlier IDs from the confirmed transactions to withdraw older positions.
+
+Approvals, the swap and liquidity mint require separate wallet confirmations
+and gas. ERC20/Permit2 approvals are limited to the step's token budget;
+Permit2 permissions expire after 20 minutes. Swaps and liquidity operations
+use 0.5% slippage protection and are simulated before signing. Successful
+receipts, not transaction submission alone, determine completion. A confirmed
+swap is persisted as a pending deposit so a rejected mint can be resumed
+without another swap. Submitted swap/mint hashes are also persisted so an
+interrupted receipt request can be reconciled without resubmitting. Once no
+transaction is awaiting confirmation, **Keep remaining tokens in wallet**
+dismisses the pending deposit without transferring any funds. Do not clear
+browser storage or start another deposit in another tab during this multi-step
+flow; its recovery record is local to this browser.
+
+APR is deliberately shown as unavailable rather than advertising the issue's
+hypothetical return. Concentrated liquidity alone does not multiply pool fee
+revenue. Returns depend on real trading volume, active liquidity, time in range
+and costs; a newly initialized pool may have no volume. Out-of-range positions
+earn no swap fees. There is no automatic rebalancing, returns are not guaranteed,
 and this is not an insured bank account.
 
-Run the offline preview tests with `bun test ./tools/test-savings-account.test.ts`.
+Run the offline navigation, math and RPC-mocked transaction tests with:
 
-## License
+```bash
+bun test ./tools/test-savings-account.test.ts ./tools/test-savings-strategy.test.ts
+```
 
-This project is part of the Ubiquity ecosystem. See LICENSE file for details.
-
-## Links
-
-- [Ubiquity DAO](https://ubq.fi/)
-- [UUSD Documentation](https://docs.ubq.fi/)
-- [Smart Contracts](./contracts/)
+These tests do not contact Ethereum or verify a live transaction. A funded
+mainnet integration check is still required before treating the strategy as
+production-validated.

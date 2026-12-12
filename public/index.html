@@ -35,7 +35,7 @@
             <button id="connectWallet" onclick="window.app.connectWallet()">Connect Wallet</button>
         </div>
 
-        <nav class="tabs account-navigation" aria-label="Account activity">
+        <nav class="account-navigation" aria-label="Account activity">
             <button type="button" id="exchangeViewButton" class="tab active" aria-pressed="true" aria-controls="exchangeNavigation exchangeForm">Exchange</button>
             <button type="button" id="savingsViewButton" class="tab" aria-pressed="false" aria-controls="savingsView">Savings Account</button>
         </nav>
@@ -106,20 +106,30 @@
         </div>
 
         <section id="savingsView" class="exchange-form savings-account" aria-labelledby="savingsHeading" hidden>
-            <h1 id="savingsHeading">Savings Account <span class="savings-preview">Preview</span></h1>
-            <p class="info-text">A planned single-asset LUSD deposit into a UUSD/LUSD liquidity strategy. Swapping and liquidity management would be handled for you.</p>
+            <h1 id="savingsHeading">Savings Account</h1>
+            <p class="info-text">Deposit LUSD into a wallet-owned UUSD/LUSD liquidity position. Half is swapped to UUSD and liquidity is added for you.</p>
 
             <dl class="savings-details">
-                <div><dt>Proposed strategy</dt><dd>Uniswap v4 concentrated liquidity</dd></div>
-                <div><dt>Target range</dt><dd>0.9999–1.0001 LUSD per UUSD</dd></div>
-                <div><dt>Proposed swap fee</dt><dd>0.01%</dd></div>
-                <div><dt>Estimated APR</dt><dd>Not available</dd></div>
+                <div><dt>Strategy</dt><dd>Uniswap v4 concentrated liquidity</dd></div>
+                <div><dt>Target range</dt><dd>0.9999–1.0001 LUSD per UUSD (ticks −1 to 1)</dd></div>
+                <div><dt>Pool swap fee</dt><dd>0.01%</dd></div>
+                <div><dt>Estimated APR</dt><dd>Not available — variable fees, not a fixed interest rate</dd></div>
             </dl>
 
-            <p id="savingsAvailability" class="info-text">Deposits are not available yet. A deployed pool and integrated savings strategy are required before funds can be accepted.</p>
-            <button type="button" id="savingsDepositButton" class="action-button" disabled aria-describedby="savingsAvailability savingsRisks">Deposit LUSD — Coming soon</button>
+            <label for="savingsAmount">Amount to deposit (LUSD)</label>
+            <input type="text" inputmode="decimal" id="savingsAmount" placeholder="0.00" autocomplete="off" aria-describedby="savingsExecution savingsRisks">
+            <button type="button" id="savingsDepositButton" class="action-button" aria-describedby="savingsExecution savingsRisks">Deposit LUSD</button>
+            <button type="button" id="savingsCancelButton" class="action-button" hidden>Keep remaining tokens in wallet</button>
+            <p id="savingsExecution" class="info-text">Ethereum mainnet only. Approvals, the half-deposit swap and the liquidity deposit require separate wallet confirmations and gas. Slippage tolerance is 0.5%. Unused tokens stay in your wallet. If adding liquidity fails after the swap, resume the deposit without swapping again. An uninitialized pool is created at the peg with your deposit.</p>
 
-            <p id="savingsRisks" class="info-text savings-risks">This is not an insured bank account. Returns are variable and not guaranteed. Positions earn no swap fees while out of range; depegs, rebalancing costs and smart contract risks can cause losses. No live yield estimate is available.</p>
+            <label for="savingsPositionId">Savings position ID (latest deposit or an existing position)</label>
+            <input type="text" inputmode="numeric" id="savingsPositionId" placeholder="Position ID" autocomplete="off">
+            <button type="button" id="savingsWithdrawButton" class="action-button">Withdraw liquidity + fees</button>
+            <p class="info-text">Withdrawals return both LUSD and UUSD to your wallet, not a guaranteed LUSD value. Each deposit creates a separate position NFT; keep its ID from the transaction receipt.</p>
+            <p id="savingsStatus" class="info-text" role="status" aria-live="polite"></p>
+            <a id="savingsTransaction" target="_blank" rel="noopener noreferrer" hidden>View confirmed transaction</a>
+
+            <p id="savingsRisks" class="info-text savings-risks">This is not an insured bank account. Returns are variable and not guaranteed. Positions earn no swap fees while out of range; depegs, rebalancing costs and smart contract risks can cause losses. There is no automatic rebalancing or guaranteed APR, and a new pool may have no trading volume.</p>
         </section>
 
     </div>

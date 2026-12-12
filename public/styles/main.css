@@ -830,14 +830,16 @@ button#connectWallet {
 }
 
 /* Account navigation is independent of the exchange's buy/sell direction. */
-.account-navigation { margin-top: 20px; }
+.account-navigation { display: flex; margin: 20px 0 15px; }
 .direction-toggle[hidden], .exchange-form[hidden] { display: none !important; }
 .savings-account { margin-bottom: 100px; }
 .savings-account h1 { font-size: 24px; }
-.savings-preview { font-size: 12px; font-weight: normal; color: #bbb; }
 .savings-details { margin: 20px 0; text-align: left; }
 .savings-details > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
 .savings-details dt { color: #bbb; }
 .savings-details dd { margin: 0; }
-.savings-account .action-button { margin-top: 20px; opacity: 0.5; }
+.savings-account .action-button { margin: 16px 0; }
+.savings-account .action-button:disabled { opacity: 0.5; }
+.savings-account label { display: block; margin-top: 20px; text-align: left; }
+.savings-account input { width: 100%; margin-top: 8px; }
 .savings-risks { margin-top: 20px; color: #ccc; text-align: left; }

@@ -14,6 +14,7 @@ import { CentralizedRefreshService, type RefreshData } from "./services/centrali
 import { NotificationManager } from "./components/notification-manager.ts";
 import { SimplifiedExchangeComponent } from "./components/simplified-exchange-component.ts";
 import { InventoryBarComponent } from "./components/inventory-bar-component.ts";
+import { SavingsService } from "./services/savings-service.ts";
 import { SavingsAccountComponent } from "./components/savings-account-component.ts";
 
 // Import utilities
@@ -93,7 +94,10 @@ class UUSDApp {
       centralizedRefreshService: this._centralizedRefreshService,
     });
 
-    this._savingsAccountComponent = new SavingsAccountComponent();
+    this._savingsAccountComponent = new SavingsAccountComponent(new SavingsService(this._walletService));
+    for (const event of Object.values(WALLET_EVENTS)) {
+      this._walletService.addEventListener(event, () => this._savingsAccountComponent.refresh());
+    }
 
     // Create simplified exchange component
     this._simplifiedExchangeComponent = new SimplifiedExchangeComponent({
