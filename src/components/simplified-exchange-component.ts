@@ -622,10 +622,6 @@ export class SimplifiedExchangeComponent {
     const amountLabel = document.getElementById("amountLabel");
     const amountInput = document.getElementById("exchangeAmount") as HTMLInputElement;
 
-    if (amountLabel) {
-      amountLabel.textContent = this._state.direction === "deposit" ? "LUSD" : "UUSD";
-    }
-
     if (amountInput) {
       if (isBalancesLoading) {
         amountInput.disabled = true;
@@ -638,6 +634,19 @@ export class SimplifiedExchangeComponent {
 
     // Show/hide options based on protocol state and direction
     this._renderTokenOptions();
+
+    // Compute the label only after options/selection are restored, so it
+    // always matches the active token.
+    if (amountLabel) {
+      let selectedSymbol = "LUSD";
+      try {
+        selectedSymbol = this._getSelectedToken().symbol;
+      } catch {
+        // Keep the default label when no option is selected yet.
+      }
+      amountLabel.textContent = this._state.direction === "deposit" ? selectedSymbol : "UUSD";
+    }
+
     this._renderOptions();
     this._renderOutput();
   }
