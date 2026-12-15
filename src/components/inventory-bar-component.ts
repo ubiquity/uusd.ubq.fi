@@ -112,7 +112,7 @@ export class InventoryBarComponent {
 
       // Update each token balance individually
       data.tokenBalances.forEach((newBalance) => {
-        const existingIndex = updatedBalances.findIndex((existing) => existing.symbol === newBalance.symbol);
+        const existingIndex = updatedBalances.findIndex((existing) => existing.address.toLowerCase() === newBalance.address.toLowerCase());
 
         if (existingIndex >= 0) {
           // ONLY update if we have valid data - NO FALLBACKS
@@ -285,8 +285,14 @@ export class InventoryBarComponent {
 
       const balances = await Promise.all(balancePromises);
 
-      this._state.balances = balances;
-      this._state.totalUsdValue = calculateTotalUsdValue(balances);
+      // This refresh only fetches core tokens. Merge it into the existing
+      // snapshot so still-owned non-core tokens remain selectable.
+      const refreshedAddresses = new Set(balances.map((balance) => balance.address.toLowerCase()));
+      const preservedBalances = this._state.balances.filter((balance) => !refreshedAddresses.has(balance.address.toLowerCase()));
+      const mergedBalances = [...balances, ...preservedBalances];
+
+      this._state.balances = mergedBalances;
+      this._state.totalUsdValue = calculateTotalUsdValue(mergedBalances);
       this._state.isLoading = false;
 
       this._renderBalances();
