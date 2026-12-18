@@ -9,6 +9,7 @@ import type { TokenBalance, InventoryBarState } from "../types/inventory.types.t
 import { formatTokenAmount, formatUsdValue, calculateTotalUsdValue, isBalanceZero } from "../utils/token-utils.ts";
 import { batchFetchTokenBalances } from "../utils/batch-request-utils.ts";
 import { mergeTokenBalances } from "../utils/inventory-balances.ts";
+import { escapeHtml } from "../utils/html-escape.ts";
 
 import icons from "./icons.ts";
 
@@ -424,7 +425,7 @@ export class InventoryBarComponent {
                 <div class="token-balance">
                     <div class="token-info">
                         <div class="token-symbol">${
-                          Object.keys(icons).includes(balance.symbol) ? icons[balance.symbol as keyof typeof icons] : balance.symbol
+                          Object.keys(icons).includes(balance.symbol) ? icons[balance.symbol as keyof typeof icons] : escapeHtml(balance.symbol)
                         }</div>
                         <div class="token-amount">${amount}</div>
                         ${usdValue ? `<div class="token-usd-value">${usdValue}</div>` : ""}
