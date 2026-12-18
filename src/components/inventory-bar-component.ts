@@ -8,6 +8,8 @@ import type { CentralizedRefreshService, RefreshData } from "../services/central
 import type { TokenBalance, InventoryBarState } from "../types/inventory.types.ts";
 import { formatTokenAmount, formatUsdValue, calculateTotalUsdValue, isBalanceZero } from "../utils/token-utils.ts";
 import { batchFetchTokenBalances } from "../utils/batch-request-utils.ts";
+import { mergeTokenBalances } from "../utils/inventory-balances.ts";
+import { escapeHtml } from "../utils/html-escape.ts";
 
 import icons from "./icons.ts";
 
@@ -106,27 +108,9 @@ export class InventoryBarComponent {
         })),
       });
 
-      // Merge new balance data with existing cached values
-      // This prevents clearing existing values when partial updates arrive
-      const updatedBalances = [...this._state.balances];
-
-      // Update each token balance individually
-      data.tokenBalances.forEach((newBalance) => {
-        const existingIndex = updatedBalances.findIndex((existing) => existing.symbol === newBalance.symbol);
-
-        if (existingIndex >= 0) {
-          // ONLY update if we have valid data - NO FALLBACKS
-          if (newBalance.balance !== undefined && newBalance.usdValue !== undefined) {
-            updatedBalances[existingIndex] = newBalance;
-          } else {
-            console.error(`INVALID DATA for ${newBalance.symbol} - not updating. Balance: ${newBalance.balance}, USD: ${newBalance.usdValue}`);
-            // Keep existing value in updatedBalances - don't clear it
-          }
-        } else {
-          // Add new token balance
-          updatedBalances.push(newBalance);
-        }
-      });
+      // Merge address-keyed: same-symbol contracts stay distinct and
+      // tokens missing from a partial update are preserved (issue #92).
+      const updatedBalances = mergeTokenBalances(this._state.balances, data.tokenBalances);
 
       // Update state with merged data
       this._state.balances = updatedBalances;
@@ -285,8 +269,13 @@ export class InventoryBarComponent {
 
       const balances = await Promise.all(balancePromises);
 
-      this._state.balances = balances;
-      this._state.totalUsdValue = calculateTotalUsdValue(balances);
+      // This fetch only covers the core inventory tokens. Merge it into the
+      // cached wallet snapshot instead of replacing it, so still-owned
+      // non-core tokens (e.g. USDC) stay selectable after a trade (issue #92).
+      // Account changes/disconnects clear the cache before loading, so no
+      // stale holdings from another account can survive this merge.
+      this._state.balances = mergeTokenBalances(this._state.balances, balances);
+      this._state.totalUsdValue = calculateTotalUsdValue(this._state.balances);
       this._state.isLoading = false;
 
       this._renderBalances();
@@ -436,7 +425,7 @@ export class InventoryBarComponent {
                 <div class="token-balance">
                     <div class="token-info">
                         <div class="token-symbol">${
-                          Object.keys(icons).includes(balance.symbol) ? icons[balance.symbol as keyof typeof icons] : balance.symbol
+                          Object.keys(icons).includes(balance.symbol) ? icons[balance.symbol as keyof typeof icons] : escapeHtml(balance.symbol)
                         }</div>
                         <div class="token-amount">${amount}</div>
                         ${usdValue ? `<div class="token-usd-value">${usdValue}</div>` : ""}
