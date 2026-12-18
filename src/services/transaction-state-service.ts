@@ -1,3 +1,5 @@
+import { escapeHtml } from "../utils/html-escape.ts";
+
 export interface TransactionStateConfig {
   buttonElement: HTMLButtonElement;
   originalText: string;
@@ -120,7 +122,7 @@ export class TransactionStateService {
     state.hash = undefined;
 
     const button = state.buttonElement;
-    button.innerHTML = `Approving ${tokenSymbol}...<span class="loading"></span>`;
+    button.innerHTML = `Approving ${escapeHtml(tokenSymbol)}...<span class="loading"></span>`;
     button.classList.add("transaction-pending");
     button.disabled = false;
   }
