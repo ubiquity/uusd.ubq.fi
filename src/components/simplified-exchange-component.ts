@@ -622,8 +622,8 @@ export class SimplifiedExchangeComponent {
     const amountLabel = document.getElementById("amountLabel");
     const amountInput = document.getElementById("exchangeAmount") as HTMLInputElement;
 
-      if (amountInput) {
-        if (isBalancesLoading) {
+    if (amountInput) {
+      if (isBalancesLoading) {
         amountInput.disabled = true;
         amountInput.placeholder = "Loading balances...";
       } else {
