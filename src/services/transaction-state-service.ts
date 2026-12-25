@@ -319,14 +319,21 @@ export class TransactionStateService {
     document.getElementById("exchangeButton")?.setAttribute("disabled", "true");
     document.getElementById("tokenSelect")?.setAttribute("disabled", "true");
     document.getElementById("exchangeAmount")?.setAttribute("disabled", "true");
+    document.getElementById("maxAmountButton")?.setAttribute("disabled", "true");
   }
 
   enableAllInteractiveElements(): void {
+    // Never re-enable inputs (including Max) while another transaction is
+    // still settling; the last completion/error performs the unlock.
+    if (this.hasActiveTransaction()) {
+      return;
+    }
     document.getElementById("depositButton")?.removeAttribute("disabled");
     document.getElementById("withdrawButton")?.removeAttribute("disabled");
     document.getElementById("connectWallet")?.removeAttribute("disabled");
     document.getElementById("exchangeButton")?.removeAttribute("disabled");
     document.getElementById("tokenSelect")?.removeAttribute("disabled");
     document.getElementById("exchangeAmount")?.removeAttribute("disabled");
+    document.getElementById("maxAmountButton")?.removeAttribute("disabled");
   }
 }
