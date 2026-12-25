@@ -155,19 +155,22 @@ export class SimplifiedExchangeComponent {
   }
 
   private _renderTokenOptions() {
-    const refreshData = this._services.centralizedRefreshService.getLastData();
+    const tokenBalances = this._services.inventoryBar.getBalances().filter((balance) => balance.balance > 0n);
     const selectEl = document.querySelector("#tokenSelect") as HTMLSelectElement;
     if (!selectEl) {
       return;
     }
+    const selectedAddress = selectEl.value as Address;
     const yourTokenGroup = document.getElementById("yourTokenGroup") as HTMLOptGroupElement;
     const otherTokenGroup = document.getElementById("otherTokenGroup") as HTMLOptGroupElement;
 
-    if (refreshData?.tokenBalances) {
+    // Both groups stay visible: the withdrawal selector must offer valid
+    // non-held output tokens even when the wallet holds a positive balance.
+    otherTokenGroup.style.display = "";
+    if (tokenBalances.length > 0) {
       yourTokenGroup.style.display = "";
-      otherTokenGroup.style.display = "";
       if (
-        refreshData.tokenBalances.some((balance) => areAddressesEqual(balance.address, INVENTORY_TOKENS.LUSD.address)) &&
+        tokenBalances.some((balance) => areAddressesEqual(balance.address, INVENTORY_TOKENS.LUSD.address)) &&
         !yourTokenGroup.querySelector(`option[value="${INVENTORY_TOKENS.LUSD.address}"i]`)
       ) {
         // Ensure LUSD is always in the first position
@@ -178,7 +181,7 @@ export class SimplifiedExchangeComponent {
         option.text = INVENTORY_TOKENS.LUSD.symbol.substring(0, 10);
         yourTokenGroup.insertBefore(option, yourTokenGroup.firstChild);
       }
-      refreshData.tokenBalances.forEach((balance) => {
+      tokenBalances.forEach((balance) => {
         if (yourTokenGroup.querySelector(`option[value="${balance.address}"i]`)) {
           return; // Token already exists
         }
@@ -193,7 +196,7 @@ export class SimplifiedExchangeComponent {
       });
       // Remove old user's tokens
       yourTokenGroup.querySelectorAll("option").forEach((opt) => {
-        if (!refreshData.tokenBalances?.some((balance) => areAddressesEqual(balance.address, opt.value as Address))) {
+        if (!tokenBalances.some((balance) => areAddressesEqual(balance.address, opt.value as Address))) {
           opt.remove();
         }
       });
@@ -230,6 +233,20 @@ export class SimplifiedExchangeComponent {
         opt.remove();
       }
     });
+
+    // Removing or moving options can reset the browser's selection. Restore the
+    // previous address when it is still eligible: deposits require an owned
+    // token, while withdrawals may target any listed output token. Otherwise
+    // fall back to LUSD, then to the first eligible option, so routing and the
+    // amount label (derived after this runs) follow the restored token.
+    const ownedOptions = [...yourTokenGroup.querySelectorAll("option")];
+    const allOptions = [...selectEl.options];
+    const eligibleOptions = this._state.direction === "deposit" && ownedOptions.length > 0 ? ownedOptions : allOptions;
+    const selectedOption =
+      eligibleOptions.find((option) => areAddressesEqual(option.value as Address, selectedAddress)) ??
+      eligibleOptions.find((option) => areAddressesEqual(option.value as Address, INVENTORY_TOKENS.LUSD.address)) ??
+      eligibleOptions[0];
+    selectEl.value = selectedOption?.value ?? "";
   }
 
   /**
@@ -618,12 +635,15 @@ export class SimplifiedExchangeComponent {
       }
     }
 
+    // Restore options and selection before deriving the active token label.
+    this._renderTokenOptions();
+
     // Update input label
     const amountLabel = document.getElementById("amountLabel");
     const amountInput = document.getElementById("exchangeAmount") as HTMLInputElement;
 
     if (amountLabel) {
-      amountLabel.textContent = this._state.direction === "deposit" ? "LUSD" : "UUSD";
+      amountLabel.textContent = this._state.direction === "deposit" ? this._getSelectedToken().symbol : INVENTORY_TOKENS.UUSD.symbol;
     }
 
     if (amountInput) {
@@ -637,7 +657,6 @@ export class SimplifiedExchangeComponent {
     }
 
     // Show/hide options based on protocol state and direction
-    this._renderTokenOptions();
     this._renderOptions();
     this._renderOutput();
   }
@@ -1145,9 +1164,9 @@ export class SimplifiedExchangeComponent {
 
     try {
       const selectedToken = this._state.direction === "deposit" ? this._getSelectedToken() : INVENTORY_TOKENS.UUSD;
-      const tokenSymbol = selectedToken.symbol;
-      if (hasAvailableBalance(this._services.inventoryBar, tokenSymbol)) {
-        const maxBalance = getMaxTokenBalance(this._services.inventoryBar, tokenSymbol);
+      // Look up by contract address: same-symbol contracts must not share a Max balance.
+      if (hasAvailableBalance(this._services.inventoryBar, selectedToken.address)) {
+        const maxBalance = getMaxTokenBalance(this._services.inventoryBar, selectedToken.address);
         amountInput.value = maxBalance;
         this._state.amount = maxBalance;
         void this._calculateRoute();

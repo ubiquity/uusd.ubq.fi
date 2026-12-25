@@ -1,4 +1,5 @@
-import { formatUnits } from "viem";
+import { formatUnits, type Address } from "viem";
+import { areAddressesEqual } from "./format-utils.ts";
 import type { TokenBalance as _TokenBalance } from "../types/inventory.types.ts";
 import type { InventoryBarComponent } from "../components/inventory-bar-component.ts";
 
@@ -7,15 +8,15 @@ import type { InventoryBarComponent } from "../components/inventory-bar-componen
  */
 
 /**
- * Get the maximum available balance for a specific token from inventory bar
+ * Get the maximum available balance for a specific token (by contract address) from inventory bar
  */
-export function getMaxTokenBalance(inventoryBar: InventoryBarComponent, tokenSymbol: string): string {
+export function getMaxTokenBalance(inventoryBar: InventoryBarComponent, tokenAddress: Address): string {
   if (!inventoryBar) {
     return "0";
   }
 
   const balances = inventoryBar.getBalances();
-  const tokenBalance = balances.find((balance) => balance.symbol === tokenSymbol);
+  const tokenBalance = balances.find((balance) => areAddressesEqual(balance.address, tokenAddress));
 
   if (!tokenBalance) {
     return "0";
@@ -33,9 +34,9 @@ export function getMaxTokenBalance(inventoryBar: InventoryBarComponent, tokenSym
 /**
  * Check if a token balance is available and greater than zero
  */
-export function hasAvailableBalance(inventoryBar: InventoryBarComponent, tokenSymbol: string): boolean {
+export function hasAvailableBalance(inventoryBar: InventoryBarComponent, tokenAddress: Address): boolean {
   const balances = inventoryBar.getBalances();
-  const tokenBalance = balances.find((balance) => balance.symbol === tokenSymbol);
+  const tokenBalance = balances.find((balance) => areAddressesEqual(balance.address, tokenAddress));
 
   if (!tokenBalance) {
     return false;
